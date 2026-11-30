@@ -412,9 +412,12 @@ class AltertableWriter:
                 f"Stream {stream_config.name} has no primary key but {stream_config.sync_mode} requires one"
             )
 
+        # The server keeps the stored row unless the cursor is strictly greater, so a
+        # re-pulled record with the same cursor would be dropped. Like Airbyte's own
+        # dedup, the latest extraction breaks cursor ties.
         return IngestIncrementalOptions(
             primary_key=stream_config.primary_key,
-            cursor_field=stream_config.cursor_field,
+            cursor_field=[*stream_config.cursor_field, "_airbyte_extracted_at"],
         )
 
     def _get_ingest_mode(
