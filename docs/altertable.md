@@ -96,6 +96,7 @@ Records are tagged with their generation in the `_airbyte_generation_id` column,
 
 | Version | Date       | Pull Request | Subject         |
 | :------ | :--------- | :----------- | :-------------- |
+| 0.2.1   | 2026-11-30 | [29](https://github.com/altertable-ai/airbyte-destination-altertable/pull/29) | Convert records to Arrow faster |
 | 0.2.0   | 2026-11-25 | [27](https://github.com/altertable-ai/airbyte-destination-altertable/pull/27) | Write the Airbyte metadata columns (`_airbyte_raw_id`, `_airbyte_extracted_at`, `_airbyte_meta`, `_airbyte_generation_id`) |
 | 0.1.6   | 2026-11-24 | [17](https://github.com/altertable-ai/airbyte-destination-altertable/pull/17) | Flush buffered records before the next checkpoint once they reach a size limit |
 | 0.1.5   | 2026-11-24 | [22](https://github.com/altertable-ai/airbyte-destination-altertable/pull/22) | Keep large integers exact in `number` columns |

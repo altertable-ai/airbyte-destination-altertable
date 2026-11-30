@@ -19,6 +19,7 @@ from airbyte_cdk.models.airbyte_protocol import AirbyteRecordMessageMetaChange
 from .type_conversion import (
     convert_number_column,
     convert_to_arrow,
+    get_value_converter,
     is_number_column,
     unify_number_columns,
 )
@@ -156,6 +157,9 @@ class StreamBuffer:
         self._number_columns = {
             name for name, prop in self.properties.items() if is_number_column(prop)
         }
+        self._value_converters = {
+            name: get_value_converter(prop) for name, prop in self.properties.items()
+        }
         # Records rarely have changes, so their meta is usually the same.
         self._meta_without_changes = stream.airbyte_meta(None)
         self._batches_bytes = 0
@@ -172,10 +176,10 @@ class StreamBuffer:
         """Buffer a record, returning the number of bytes it added to the buffer."""
         nbytes = self.nbytes
         data = record.data
-        for name, prop in self.properties.items():
+        for name, convert in self._value_converters.items():
             value = data.get(name)
-            if name not in self._number_columns:
-                value = convert_to_arrow(value, prop)[1]
+            if convert:
+                value = convert(value)
             self._columns[name].append(value)
             # Strings make records large, every other type is fixed width.
             if isinstance(value, str):

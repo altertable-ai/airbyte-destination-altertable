@@ -5,6 +5,7 @@ See: https://docs.airbyte.com/platform/understanding-airbyte/supported-data-type
 """
 
 import json
+from collections.abc import Callable
 from datetime import date, datetime, time
 from typing import Any
 
@@ -78,6 +79,23 @@ def get_json_type(property_schema: dict) -> Any:
     return json_type
 
 
+def get_value_converter(property_schema: dict) -> Callable[[Any], Any] | None:
+    json_type = get_json_type(property_schema)
+    if json_type == "string":
+        return {
+            "date": parse_date,
+            "date-time": parse_timestamp,
+            "time": parse_time,
+        }.get(property_schema.get("format"))
+    if json_type in ("integer", "number", "boolean"):
+        return None
+    return serialize_complex_value
+
+
+def serialize_complex_value(value: Any) -> Any:
+    return json.dumps(value) if isinstance(value, (dict, list)) else value
+
+
 def convert_to_arrow(value: Any, property_schema: dict) -> tuple[pa.DataType, Any]:
     """Convert an Airbyte value to PyArrow type and value.
 
@@ -88,26 +106,26 @@ def convert_to_arrow(value: Any, property_schema: dict) -> tuple[pa.DataType, An
     Returns:
         A tuple of (PyArrow type, converted value).
     """
+    if convert := get_value_converter(property_schema):
+        value = convert(value)
+
     json_type = get_json_type(property_schema)
     format_ = property_schema.get("format")
     airbyte_type = property_schema.get("airbyte_type")
 
     # Date: {"type": "string", "format": "date"}
     if json_type == "string" and format_ == "date":
-        converted = parse_date(value)
-        return pa.date32(), converted
+        return pa.date32(), value
 
     # Timestamp: {"type": "string", "format": "date-time"}
     if json_type == "string" and format_ == "date-time":
-        converted = parse_timestamp(value)
         if airbyte_type == "timestamp_without_timezone":
-            return pa.timestamp("us"), converted
-        return pa.timestamp("us", tz="UTC"), converted
+            return pa.timestamp("us"), value
+        return pa.timestamp("us", tz="UTC"), value
 
     # Time: {"type": "string", "format": "time"}
     if json_type == "string" and format_ == "time":
-        converted = parse_time(value)
-        return pa.time64("us"), converted
+        return pa.time64("us"), value
 
     # String
     if json_type == "string":
@@ -126,10 +144,6 @@ def convert_to_arrow(value: Any, property_schema: dict) -> tuple[pa.DataType, An
     # Boolean
     if json_type == "boolean":
         return pa.bool_(), value
-
-    # Default fallback - serialize complex types to JSON
-    if isinstance(value, (dict, list)):
-        return pa.string(), json.dumps(value)
 
     return pa.string(), value
 
